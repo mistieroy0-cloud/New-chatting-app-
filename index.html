@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Time Pass</title>
+    
+    <link rel="manifest" href="data:application/json;base64,ewogICJuYW1lIjogIlRpbWUgUGFzcyIsCiAgInNob3J0X25hbWUiIjogIlRpbWVQYXNzIiwKICAic3RhcnRfdXJsIjogIi4vIiwKICAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjMDc1ZTU0IiwKICAidGhlbWVfY29sb3IiOiAiIzA3NWU1NCIsCiAgImljb25zIjogW3sic3JjIjoiaHR0cHM6Ly9jZG4taWNvbnMtcG5nLmZsYXRpY29uLmNvbS81MTIvMzY2Mi8zNjYyODEyLnBuZyIsInNpemVzIjoiNTEyeDUxMiIsInR5cGUiOiJpbWFnZS9wbmcifV0KfQ==">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        .wa-green { background-color: #075e54; }
+        .hidden { display: none !important; }
+        .is-online { background-color: #25d366; box-shadow: 0 0 8px #25d366; }
+        .chat-bg { background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); }
+        /* Installation Banner Style */
+        #installBanner { bottom: -100px; transition: 0.5s; }
+        #installBanner.show { bottom: 20px; }
+    </style>
+</head>
+<body class="h-screen flex flex-col bg-gray-100 overflow-hidden font-sans">
+
+    <div id="installBanner" class="fixed left-4 right-4 bg-white p-4 rounded-2xl shadow-2xl z-[2000] flex items-center justify-between border-2 border-[#075e54]">
+        <div class="flex items-center">
+            <img src="https://cdn-icons-png.flaticon.com/512/3662/3662812.png" class="w-10 h-10 mr-3">
+            <div>
+                <p class="font-bold text-sm">Time Pass App</p>
+                <p class="text-[10px] text-gray-500">ফোনে সেভ করতে ক্লিক করুন</p>
+            </div>
+        </div>
+        <button id="installBtn" class="bg-[#075e54] text-white px-4 py-2 rounded-lg font-bold text-xs">ইনস্টল</button>
+    </div>
+
+    <div id="login" class="fixed inset-0 bg-[#075e54] z-[500] flex flex-col items-center justify-center p-6 text-white text-center">
+        <h1 class="text-6xl font-black mb-4 italic tracking-tighter">Time Pass</h1>
+        <p class="mb-8 opacity-80 text-sm">Real-time Voice & Secret Chat</p>
+        <input type="text" id="username" placeholder="আপনার নাম" class="w-full max-w-xs p-4 rounded-xl mb-4 text-black outline-none border-none shadow-xl">
+        <button onclick="loginUser()" class="w-full max-w-xs bg-[#25d366] py-4 rounded-xl font-bold text-xl shadow-xl active:scale-95 transition">প্রবেশ করুন</button>
+        <button onclick="showAdmin()" class="mt-20 opacity-30 text-[10px]">ADMIN ACCESS</button>
+    </div>
+
+    <div id="app" class="hidden flex flex-col h-screen">
+        <header class="wa-green text-white p-4 flex justify-between items-center shadow-md">
+            <div>
+                <h1 class="text-xl font-bold">Time Pass</h1>
+                <p id="timer" class="text-[10px] font-bold text-yellow-400"></p>
+            </div>
+            <button onclick="openSub()" class="bg-yellow-500 text-black px-3 py-1 rounded-full text-[10px] font-bold shadow-lg">Premium Upgrade</button>
+        </header>
+        <div id="userList" class="flex-1 overflow-y-auto bg-white"></div>
+    </div>
+
+    <div id="chat" class="hidden fixed inset-0 bg-[#e5ddd5] z-[100] flex flex-col">
+        <div class="wa-green text-white p-4 flex items-center shadow-md">
+            <button onclick="closeChat()" class="text-2xl mr-4">←</button>
+            <div class="flex-1">
+                <h2 id="peerName" class="font-bold">User</h2>
+                <p id="peerStatus" class="text-[10px] text-green-300 font-bold uppercase"></p>
+            </div>
+            <button onclick="startCall()" class="bg-[#128c7e] p-3 rounded-full shadow-inner">📞</button>
+        </div>
+        <div id="msgBox" class="flex-1 overflow-y-auto p-4 flex flex-col space-y-2 chat-bg"></div>
+        <div class="p-3 bg-gray-100 flex items-center space-x-2 border-t">
+            <input type="text" id="msgInput" placeholder="টাইপ করুন..." class="flex-1 p-2 rounded-full outline-none border border-gray-300">
+            <button onclick="sendMsg()" class="text-[#075e54] text-3xl">➤</button>
+        </div>
+    </div>
+
+    <div id="subModal" class="hidden fixed inset-0 bg-black/90 z-[3000] flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 text-center">
+            <h2 class="text-2xl font-bold mb-2">১২ ঘণ্টা আনলিমিটেড কল</h2>
+            <p class="text-xs text-gray-500 mb-6 font-bold">বিকাশ/নগদ (পার্সোনাল): ১০০ টাকা পাঠান <br><span class="text-blue-600 text-lg">01XXXXXXXXX</span></p>
+            <div class="border-2 border-dashed p-4 rounded-xl mb-4">
+                <p class="text-[10px] mb-2 font-bold text-red-500">পেমেন্টের স্ক্রিনশট এখানে দিন</p>
+                <input type="file" id="payFile" accept="image/*" class="text-xs">
+            </div>
+            <button onclick="submitPay()" class="w-full bg-[#075e54] text-white py-4 rounded-xl font-bold">জমা দিন</button>
+            <button onclick="closeSub()" class="mt-4 text-gray-400 text-xs">বাতিল করুন</button>
+        </div>
+    </div>
+
+    <div id="callUI" class="hidden fixed inset-0 bg-[#0b141a] z-[2500] flex flex-col items-center justify-around p-12 text-white">
+        <div class="text-center">
+            <div id="callAvatar" class="w-24 h-24 bg-green-600 rounded-full mx-auto flex items-center justify-center text-4xl font-bold mb-4">?</div>
+            <h2 id="callerTitle" class="text-2xl font-bold">User</h2>
+            <p id="callState" class="text-green-400 font-bold animate-pulse mt-2 uppercase tracking-widest">Connecting...</p>
+        </div>
+        <div class="flex space-x-12">
+            <button id="ansBtn" onclick="ansCall()" class="hidden bg-green-500 p-8 rounded-full shadow-2xl animate-bounce">📞</button>
+            <button onclick="hangUp()" class="bg-red-500 p-8 rounded-full shadow-2xl">✖</button>
+        </div>
+        <audio id="remoteAudio" autoplay playsinline></audio>
+        <audio id="ring" src="https://www.soundjay.com/phone/phone-calling-1.mp3" loop></audio>
+    </div>
+
+    <div id="admin" class="hidden fixed inset-0 bg-white z-[5000] p-6 overflow-y-auto">
+        <h2 class="text-2xl font-bold text-red-600 border-b pb-2 mb-4">পেমেন্ট রিকোয়েস্ট লিস্ট</h2>
+        <div id="payList" class="space-y-4"></div>
+        <button onclick="document.getElementById('admin').classList.add('hidden')" class="mt-10 bg-black text-white px-6 py-2 rounded">বন্ধ করুন</button>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyD4L7F16TBVxYlPBcL-W1PCvibDmW48MRc",
+            authDomain: "sasta-bazaar-5a1f6.firebaseapp.com",
+            databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+            projectId: "sasta-bazaar-5a1f6",
+            storageBucket: "sasta-bazaar-5a1f6.firebasestorage.app",
+            messagingSenderId: "109171472455",
+            appId: "1:109171472455:web:16e6e5ac9d6c63e30a5962"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let me = ""; let peer = ""; let pc; let stream; let timeEnd = 0;
+
+        // PWA INSTALL LOGIC
+        let defPrompt;
+        window.addEventListener("beforeinstallprompt", e => {
+            e.preventDefault();
+            defPrompt = e;
+            document.getElementById('installBanner').classList.add('show');
+        });
+        document.getElementById('installBtn').onclick = () => {
+            if(defPrompt) {
+                defPrompt.prompt();
+                document.getElementById('installBanner').classList.remove('show');
+            }
+        };
+
+        // LOGIN & TIMER
+        function loginUser() {
+            me = document.getElementById('username').value.trim();
+            if(!me) return;
+            db.ref("users/"+me).on("value", s => {
+                let data = s.val();
+                if(!data) {
+                    timeEnd = Date.now() + 300000; // 5 mins trial
+                    db.ref("users/"+me).set({ online: true, expiry: timeEnd, isPremium: false });
+                } else {
+                    timeEnd = data.expiry;
+                }
+                updateTimer();
+                document.getElementById('login').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                loadUsers();
+                listenIncoming();
+            });
+            db.ref("users/"+me+"/online").onDisconnect().set(false);
+        }
+
+        function updateTimer() {
+            setInterval(() => {
+                let diff = timeEnd - Date.now();
+                if(diff <= 0) {
+                    document.getElementById('timer').innerText = "Trial Over! Upgrade Now";
+                    document.getElementById('timer').className = "text-[10px] font-bold text-red-500";
+                } else {
+                    let m = Math.floor(diff/60000); let s = Math.floor((diff%60000)/1000);
+                    document.getElementById('timer').innerText = `Time: ${m}m ${s}s`;
+                }
+            }, 1000);
+        }
+
+        // CHAT & CALL (WebRTC)
+        async function startCall() {
+            if(Date.now() > timeEnd) return openSub();
+            showCall(peer, "Calling...");
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            setupRTC();
+            stream.getTracks().forEach(t => pc.addTrack(t, stream));
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            db.ref("calls/"+peer).set({ from: me, offer });
+        }
+
+        function setupRTC() {
+            pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+            pc.onicecandidate = e => e.candidate && db.ref("calls/"+peer+"/ice").push(e.candidate.toJSON());
+            pc.ontrack = e => document.getElementById('remoteAudio').srcObject = e.streams[0];
+        }
+
+        function listenIncoming() {
+            db.ref("calls/"+me).on("value", async s => {
+                const d = s.val(); if(!d || d.ans) return;
+                peer = d.from; showCall(peer, "Incoming Call...");
+                document.getElementById('ansBtn').classList.remove('hidden');
+                document.getElementById('ring').play();
+            });
+            db.ref("calls/"+me+"/ans").on("value", async s => s.val() && pc.setRemoteDescription(new RTCSessionDescription(s.val())));
+            db.ref("calls/"+me+"/ice").on("child_added", s => s.val() && pc.addIceCandidate(new RTCIceCandidate(s.val())));
+            db.ref("calls/"+me+"/end").on("value", s => s.val() && hangUp());
+        }
+
+        async function ansCall() {
+            document.getElementById('ring').pause();
+            document.getElementById('ansBtn').classList.add('hidden');
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            setupRTC();
+            stream.getTracks().forEach(t => pc.addTrack(t, stream));
+            const callData = (await db.ref("calls/"+me).get()).val();
+            await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
+            const ans = await pc.createAnswer();
+            await pc.setLocalDescription(ans);
+            db.ref("calls/"+peer+"/ans").set(ans);
+        }
+
+        function hangUp() {
+            if(stream) stream.getTracks().forEach(t => t.stop());
+            db.ref("calls/"+me).remove();
+            db.ref("calls/"+peer+"/end").set(true);
+            document.getElementById('callUI').classList.add('hidden');
+            document.getElementById('ring').pause();
+        }
+
+        function showCall(n, s) {
+            document.getElementById('callerTitle').innerText = n;
+            document.getElementById('callAvatar').innerText = n[0];
+            document.getElementById('callState').innerText = s;
+            document.getElementById('callUI').classList.remove('hidden');
+        }
+
+        // PAYMENT SYSTEM
+        function openSub() { document.getElementById('subModal').classList.remove('hidden'); }
+        function closeSub() { document.getElementById('subModal').classList.add('hidden'); }
+        function submitPay() {
+            const file = document.getElementById('payFile').files[0];
+            if(!file) return alert("স্ক্রিনশট দিন!");
+            const r = new FileReader();
+            r.onload = (e) => {
+                db.ref("requests/"+me).set({ img: e.target.result, user: me, status: "pending" });
+                alert("রিকোয়েস্ট পাঠানো হয়েছে!"); closeSub();
+            };
+            r.readAsDataURL(file);
+        }
+
+        // ADMIN ACCESS
+        function showAdmin() {
+            if(prompt("Pass?") === "787648255") {
+                document.getElementById('admin').classList.remove('hidden');
+                db.ref("requests").on("value", s => {
+                    const l = document.getElementById('payList'); l.innerHTML = "";
+                    s.forEach(p => {
+                        l.innerHTML += `<div class="p-4 border rounded-xl bg-gray-50">
+                            <p class="font-bold">ইউজার: ${p.key}</p>
+                            <img src="${p.val().img}" class="w-full my-2 rounded">
+                            <button onclick="approve('${p.key}')" class="bg-green-600 text-white w-full py-2 rounded font-bold">Approve 12 Hours</button>
+                        </div>`;
+                    });
+                });
+            }
+        }
+        function approve(u) {
+            db.ref("users/"+u).update({ expiry: Date.now() + 43200000, isPremium: true });
+            db.ref("requests/"+u).remove();
+            alert("Approved!");
+        }
+
+        // CHAT & USER UI
+        function loadUsers() {
+            db.ref("users").on("value", s => {
+                const list = document.getElementById('userList'); list.innerHTML = "";
+                s.forEach(u => {
+                    if(u.key === me) return;
+                    list.innerHTML += `<div onclick="openChat('${u.key}')" class="p-4 border-b flex items-center bg-white cursor-pointer active:bg-gray-100">
+                        <div class="relative mr-4"><div class="w-12 h-12 wa-green rounded-full flex items-center justify-center text-white font-bold">${u.key[0].toUpperCase()}</div>
+                        <span class="w-3 h-3 border-2 border-white absolute bottom-0 right-0 rounded-full ${u.val().online ? 'is-online' : 'bg-gray-400'}"></span></div>
+                        <div class="flex-1 font-bold text-gray-700">${u.key}</div>
+                    </div>`;
+                });
+            });
+        }
+        function openChat(u) {
+            peer = u; document.getElementById('peerName').innerText = peer;
+            document.getElementById('chat').classList.remove('hidden');
+            db.ref("chats/"+[me, peer].sort().join("_")).on("value", s => {
+                const b = document.getElementById('msgBox'); b.innerHTML = "";
+                s.forEach(m => {
+                    let d = m.val();
+                    b.innerHTML += `<div class="p-2 max-w-[80%] rounded shadow-sm ${d.from === me ? "bg-[#e7ffdb] self-end" : "bg-white self-start"}">${d.msg}</div>`;
+                });
+                b.scrollTop = b.scrollHeight;
+            });
+        }
+        function sendMsg() {
+            const i = document.getElementById('msgInput'); if(!i.value) return;
+            db.ref("chats/"+[me, peer].sort().join("_")).push({ from: me, msg: i.value });
+            i.value = "";
+        }
+        function closeChat() {
+            db.ref("chats/"+[me, peer].sort().join("_")).remove();
+            document.getElementById('chat').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
